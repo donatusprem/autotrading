@@ -1,0 +1,55 @@
+# ============================================================
+# .gitignore — Never commit secrets or large data
+# ============================================================
+
+# Environment & Secrets — CRITICAL
+.env
+config/credentials.yaml
+data/.access_token
+data/.request_token
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env_dir/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs (keep structure, ignore content)
+logs/*.log
+logs/*.log.*
+
+# Data files (SQLite DB has trade history — optional to commit)
+data/trades.db
+data/historical/
+
+# ML models (large binary files)
+ml/models/*.pkl
+ml/models/*.joblib
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Keep these tracked:
+!data/.gitkeep
+!logs/.gitkeep
+!ml/models/.gitkeep

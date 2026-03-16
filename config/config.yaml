@@ -1,0 +1,279 @@
+# ============================================================
+# NIFTY AUTO-TRADER — Master Configuration
+# Ajay | Iterative Improviser | NIFTY 50 Only
+# ============================================================
+
+# --- Identity ---
+trader:
+  name: "Ajay"
+  index: "NIFTY 50"
+  broker: "Zerodha"
+  timezone: "Asia/Kolkata"
+
+# --- Kite Connect ---
+kite:
+  api_key: "${KITE_API_KEY}"
+  api_secret: "${KITE_API_SECRET}"
+  access_token_file: "data/.access_token"
+  request_token_file: "data/.request_token"
+
+# --- Telegram Notifications ---
+telegram:
+  bot_token: "${TELEGRAM_BOT_TOKEN}"
+  chat_id: "${TELEGRAM_CHAT_ID}"
+  enabled: true
+  alert_on: ["entry", "exit", "stop_loss", "regime_change", "daily_summary", "error"]
+
+# --- Capital Stages (auto-detected at runtime) ---
+# Stage 1: Survival    ₹1,800  → ₹5,000    (ultra-conservative, 1 trade/day)
+# Stage 2: Growth      ₹5,000  → ₹15,000   (standard framework kicks in)
+# Stage 3: Momentum    ₹15,000 → ₹50,000   (full CLAUDE.md rules)
+# Stage 4: Accumulate  ₹50,000 → ₹2,00,000 (debit spreads added)
+# Stage 5: Seller      ₹2,00,000+           (Iron Condors / Credit Spreads)
+
+capital:
+  initial: 1800
+  reserve_pct: 0.40          # 40% hard reserve — NEVER touched
+  active_pct: 0.60           # 60% active trading capital
+  max_deployed_pct: 0.50     # Max 50% of active capital at any time
+  daily_loss_limit_pct: 0.10 # Stop trading if daily loss > 10% of total
+  weekly_loss_limit_pct: 0.20
+  stage_thresholds:
+    survival: 5000
+    growth: 15000
+    momentum: 50000
+    accumulate: 200000
+
+# --- Capital Stage Overrides ---
+stage_rules:
+  survival:
+    min_confidence: 5          # Must have ALL 5 signals aligned
+    max_trades_per_day: 1
+    regimes_allowed: [1]       # Only trending + low IV
+    reserve_pct: 0.0           # At ₹1800 reserve is impractical
+    max_premium_per_unit: 24   # ₹1800/75 = ₹24 hard cap
+    position_size_pct: 1.0     # Use all available (it's small enough)
+  growth:
+    min_confidence: 4
+    max_trades_per_day: 2
+    regimes_allowed: [1, 2, 5]
+    reserve_pct: 0.30
+    max_premium_per_unit: 100
+    position_size_pct: 0.70
+  momentum:
+    min_confidence: 3
+    max_trades_per_day: 2
+    regimes_allowed: [1, 2, 3, 4, 5]
+    reserve_pct: 0.40
+    max_premium_per_unit: 300
+    position_size_pct: 0.50
+  accumulate:
+    min_confidence: 3
+    max_trades_per_day: 3
+    regimes_allowed: [1, 2, 3, 4, 5]
+    reserve_pct: 0.40
+    max_premium_per_unit: 500
+    position_size_pct: 0.45
+  seller:
+    min_confidence: 3
+    max_trades_per_day: 3
+    regimes_allowed: [1, 2, 3, 4, 5]
+    reserve_pct: 0.40
+    max_premium_per_unit: 1000
+    position_size_pct: 0.40
+    iron_condor_enabled: true
+
+# --- NIFTY Instrument Config ---
+instruments:
+  index_symbol: "NSE:NIFTY 50"
+  futures_symbol: "NFO:NIFTY{expiry}FUT"
+  lot_size: 75
+  strike_interval: 50
+  option_expiry: "weekly"       # weekly = Thursday expiry
+
+# --- Regime Classification Thresholds ---
+regime:
+  # IV Percentile thresholds
+  iv_low_threshold: 30
+  iv_high_threshold: 60
+  iv_very_high_threshold: 70
+  iv_extreme_threshold: 85
+  iv_lookback_days: 30
+
+  # ADX thresholds
+  adx_trending: 25
+  adx_ranging: 20
+  adx_period: 14
+
+  # ADX on 15-min candles
+  adx_timeframe: "15minute"
+
+  # Bollinger Band squeeze detection
+  bb_squeeze_pct: 0.02          # BB width < 2% of price = squeeze
+
+  # HMM
+  hmm_n_states: 5
+  hmm_lookback_candles: 100
+  hmm_min_training_samples: 200
+
+# --- Technical Analysis ---
+technical:
+  timeframes: ["5minute", "15minute", "60minute"]
+  primary_tf: "15minute"
+  entry_tf: "5minute"
+
+  # VWAP
+  vwap_bands: [1.0, 2.0]       # Standard deviation bands
+
+  # CPR (Central Pivot Range)
+  cpr_enabled: true
+
+  # FVG (Fair Value Gap)
+  fvg_min_gap_pct: 0.0015      # Min 0.15% gap to qualify as FVG
+  fvg_lookback: 50             # How many candles to scan
+
+  # Order Blocks
+  ob_min_body_pct: 0.60        # Candle body must be > 60% of total range
+  ob_confirmation_candles: 3   # Candles after OB that confirm the move
+  ob_lookback: 50
+
+  # Bollinger Bands
+  bb_period: 20
+  bb_std: 2.0
+
+  # EMA stack
+  ema_fast: 9
+  ema_slow: 21
+  ema_trend: 50
+
+  # RSI
+  rsi_period: 14
+  rsi_overbought: 70
+  rsi_oversold: 30
+
+# --- Strategy Parameters (overridden by adaptive engine) ---
+strategy:
+  # Regime 1 — ATM Directional Buy
+  regime_1:
+    name: "ATM Directional Buy"
+    strike_preference: ["ATM", "1OTM"]  # Never 2+ OTM
+    min_dte: 3
+    hold_hours_max: 4
+    target_pct: 1.00        # 100% of premium paid
+    stop_loss_pct: 0.50     # 50% of premium paid
+    alert_sl_pct: 0.40      # Alert at -40%
+    delta_range: [0.40, 0.60]
+
+  # Regime 2 — Debit Spread
+  regime_2:
+    name: "Debit Spread"
+    buy_strike: "ATM"
+    sell_offset_pts: 150    # Sell 150 pts OTM
+    max_iv_percentile: 85   # Sit out above 85
+    hold_days: [1, 3]
+    target_pct: 0.60
+    stop_loss_pct: 0.40
+
+  # Regime 3 — No Trade
+  regime_3:
+    name: "No Trade — Range + Low IV"
+    action: "CASH"
+
+  # Regime 4 — Iron Condor (only at Stage 5)
+  regime_4:
+    name: "Iron Condor"
+    short_strike_offset: 100   # Sell ATM±100
+    long_strike_offset: 200    # Buy ATM±200
+    exit_at_profit_pct: 0.50   # Exit at 50% max profit
+    exit_if_within_pts: 50     # Exit if NIFTY within 50pts of short strike
+    no_trade_within_hours: 48  # Before macro event
+
+  # Regime 5 — Event Plays
+  regime_5:
+    name: "Event Driven"
+    pre_event_max_iv_pct: 50   # Only enter straddle if IV < 50th
+    event_day_max_iv_pct: 80   # No naked buys above 80
+    post_event_wait_minutes: 45 # Wait 45 min post-event for direction
+
+# --- Entry Filter Checklist (signals → confidence score) ---
+entry_signals:
+  - name: "ADX direction"
+    weight: 1
+    description: "ADX > 25 = trending (required for directional)"
+  - name: "IV percentile"
+    weight: 1
+    description: "IV%ile < 30 = cheap premium"
+  - name: "VWAP position"
+    weight: 1
+    description: "Price above/below VWAP confirms direction"
+  - name: "FVG or Order Block"
+    weight: 1
+    description: "Price near a FVG or OB = structural confluence"
+  - name: "Pullback entry"
+    weight: 1
+    description: "Entering on pullback, not a chase"
+  - name: "EMA stack"
+    weight: 0.5
+    description: "9 > 21 > 50 EMA = trend confirmed"
+  - name: "VIX direction"
+    weight: 0.5
+    description: "VIX falling during CE entry / rising during PE = confirms"
+
+# --- Risk Management ---
+risk:
+  max_concurrent_positions: 2
+  max_same_direction_pct: 0.60  # Max 60% of active capital in one direction
+  consecutive_stop_losses_pause: 2   # Pause rest of day after 2 SLs
+  time_based_exit_hours: 3.0        # Exit flat/losing position after 3 hours
+  hard_close_time: "15:00"          # HARD CLOSE all intraday positions
+  final_decision_time: "14:30"      # Last hold/exit decision
+  no_new_trades_after: "14:00"      # No new entries after 2 PM
+  first_candle_observation: "09:30" # Do not trade before 9:30 AM
+  market_open: "09:15"
+  market_close: "15:30"
+
+# --- Stop-Loss Stages ---
+sl_stages:
+  alert_at: -0.40            # -40%: alert
+  exit_at: -0.50             # -50%: EXIT NO EXCEPTIONS
+  partial_exit_1_at: 0.80    # +80%: exit 50%, trail rest to breakeven
+  partial_exit_2_at: 1.00    # +100%: exit 75%, trail 25% aggressively
+
+# --- Adaptive / Self-Improvement Engine ---
+adaptive:
+  enabled: true
+  min_trades_for_ml: 30           # Retrain ML after 30 trades
+  min_trades_for_rules: 10        # Rule adaptation after 10 trades
+  rule_lookback: 10               # Look at last 10 trades for rule adaptation
+  ml_lookback: 50                 # Last 50 trades for ML training
+  param_save_interval: 5          # Save adapted params every 5 trades
+  max_confidence_threshold: 5     # Never exceed max signals required
+  min_confidence_threshold: 2     # Never go below 2 signals minimum
+  regime_pause_threshold: 0.25    # Win rate < 25% in regime → pause regime
+
+# --- Database ---
+database:
+  path: "data/trades.db"
+
+# --- Logging ---
+logging:
+  level: "INFO"
+  file: "logs/trader.log"
+  rotation: "1 day"
+  retention: "30 days"
+
+# --- Scheduler ---
+scheduler:
+  pre_market_time: "08:30"     # Pre-market data fetch & classification
+  tick_interval_seconds: 30    # Main loop tick every 30 seconds
+  position_check_seconds: 10   # Check open positions every 10s
+  regime_check_minutes: 5      # Reclassify regime every 5 min
+  eod_summary_time: "15:30"    # End-of-day summary
+  daily_reset_time: "08:00"    # Reset daily counters
+
+# --- Macro Event Calendar (add dates manually or via API) ---
+# System will auto-check these and refuse trades within 48hrs
+macro_events:
+  rbi_policy_keywords: ["RBI", "monetary policy", "repo rate"]
+  auto_fetch_nse_events: true
+  manual_block_dates: []
